@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SignalType {
+  STRONG_BUY
+  BUY
+  HOLD
+  SELL
+  STRONG_SELL
+}
+
+model User {
+  id        String             @id @default(cuid())
+  email     String             @unique
+  name      String?
+  watchlists Watchlist[]
+  holdings  Holding[]
+  brokers   BrokerConnection[]
+  createdAt DateTime           @default(now()) @map("created_at")
+  updatedAt DateTime           @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Stock {
+  id        String   @id @default(cuid())
+  symbol    String   @unique
+  exchange  String
+  name      String
+  sector    String?
+  marketCap Decimal? @map("market_cap")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("stocks")
+}
+
+model IndexQuote {
+  id            String   @id @default(cuid())
+  symbol        String
+  providerSymbol String  @map("provider_symbol")
+  exchange      String
+  ltp           Decimal
+  change        Decimal
+  changePercent Decimal @map("change_percent")
+  volume        BigInt?
+  provider      String
+  updatedAt     DateTime @map("updated_at")
+
+  @@unique([symbol, provider])
+  @@map("index_quotes")
+}
+
+model StockQuote {
+  id              String   @id @default(cuid())
+  symbol          String
+  exchange        String
+  ltp             Decimal
+  dayHigh         Decimal  @map("day_high")
+  dayLow          Decimal  @map("day_low")
+  open            Decimal?
+  previousClose   Decimal? @map("previous_close")
+  volume          BigInt
+  deliveryPercent Decimal? @map("delivery_percent")
+  vwap            Decimal?
+  marketCap       Decimal? @map("market_cap")
+  provider        String
+  updatedAt       DateTime @map("updated_at")
+
+  @@index([symbol, exchange, updatedAt])
+  @@map("stock_quotes")
+}
+
+model MarketCandle {
+  id        String   @id @default(cuid())
+  symbol    String
+  exchange  String
+  timeframe String
+  open      Decimal
+  high      Decimal
+  low       Decimal
+  close     Decimal
+  volume    BigInt
+  timestamp DateTime
+
+  @@unique([symbol, exchange, timeframe, timestamp])
+  @@map("market_candles")
+}
+
+model InstitutionalFlow {
+  id        String   @id @default(cuid())
+  tradeDate DateTime @unique @map("trade_date")
+  fiiBuy    Decimal  @map("fii_buy")
+  fiiSell   Decimal  @map("fii_sell")
+  fiiNet    Decimal  @map("fii_net")
+  diiBuy    Decimal  @map("dii_buy")
+  diiSell   Decimal  @map("dii_sell")
+  diiNet    Decimal  @map("dii_net")
+  source    String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("institutional_flows")
+}
+
+model OptionIntelligence {
+  id              String   @id @default(cuid())
+  symbol          String
+  expiry          DateTime?
+  totalCeOi       BigInt   @map("total_ce_oi")
+  totalPeOi       BigInt   @map("total_pe_oi")
+  totalChangeOi   Decimal  @map("total_change_oi")
+  pcr             Decimal
+  averageIv       Decimal? @map("average_iv")
+  maxPain         Decimal? @map("max_pain")
+  payload         Json
+  updatedAt       DateTime @map("updated_at")
+
+  @@index([symbol, expiry, updatedAt])
+  @@map("option_intelligence")
+}
+
+model NewsSentiment {
+  id          String   @id @default(cuid())
+  title       String
+  url         String?
+  source      String?
+  category    String
+  sentiment   String
+  score       Int
+  rationale   String
+  publishedAt DateTime? @map("published_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@map("news_sentiment")
+}
+
+model AiSignal {
+  id              String     @id @default(cuid())
+  symbol          String
+  signal          SignalType
+  confidence      Int
+  compositeScore  Int        @map("composite_score")
+  componentScores Json       @map("component_scores")
+  reasons         String[]
+  entryPrice      Decimal    @map("entry_price")
+  stopLoss        Decimal    @map("stop_loss")
+  target1         Decimal
+  target2         Decimal
+  rrRatio         String     @map("rr_ratio")
+  generatedAt     DateTime   @map("generated_at")
+
+  @@index([symbol, generatedAt])
+  @@map("ai_signals")
+}
+
+model Watchlist {
+  id      String   @id @default(cuid())
+  userId  String   @map("user_id")
+  user    User     @relation(fields: [userId], references: [id])
+  name    String
+  symbols String[]
+
+  @@map("watchlists")
+}
+
+model Holding {
+  id       String  @id @default(cuid())
+  userId   String  @map("user_id")
+  user     User    @relation(fields: [userId], references: [id])
+  symbol   String
+  quantity Decimal
+  avgPrice Decimal @map("avg_price")
+
+  @@map("holdings")
+}
+
+model BrokerConnection {
+  id           String   @id @default(cuid())
+  userId       String   @map("user_id")
+  user         User     @relation(fields: [userId], references: [id])
+  broker       String
+  accessToken  String?  @map("access_token")
+  refreshToken String?  @map("refresh_token")
+  expiresAt    DateTime? @map("expires_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("broker_connections")
+}
